@@ -22,6 +22,10 @@ namespace lithium
     made Lithium Studio render on one thread in October 2026). Tracktion can't make
     them real-time on Linux, so they're noted as they start (see
     trackRenderThreads) and get the same treatment as the audio thread.
+
+    While there's an audio thread it also holds the desktop's performance
+    power profile (see platform::holdPerformanceProfile), as the power-saving
+    one a laptop uses on battery is too slow to wake for each block.
 */
 class RealtimeAudioThread  : private juce::AudioIODeviceCallback,
                              private juce::Timer

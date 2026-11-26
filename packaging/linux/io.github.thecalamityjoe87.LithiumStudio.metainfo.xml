@@ -63,6 +63,11 @@
   <!-- TODO(release): add screenshots before submitting to Flathub. -->
 
   <releases>
+    <release version="0.15.6" date="2026-11-26" type="development">
+      <description>
+        <p>Fewer dropouts on laptops, especially on battery. While audio is running, Lithium Studio asks the desktop for performance mode, so the CPU doesn't slow down to save power in the middle of playback, and on AMD processors that mix fast and slower cores the audio work now stays on the fast ones.</p>
+      </description>
+    </release>
     <release version="0.15.5" date="2026-11-18" type="development">
       <description>
         <p>MIDI files can be dragged onto the arrangement, from the file manager or from a plug-in such as Lithium Drums. On an instrument track the file becomes a MIDI region at the drop point, as long as the file; anywhere else it goes on a new instrument track. A file with several tracks becomes one region.</p>

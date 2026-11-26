@@ -62,6 +62,7 @@ RealtimeAudioThread::~RealtimeAudioThread()
 {
     stopTimer();
     deviceManager.removeAudioCallback (this);
+    platform::holdPerformanceProfile (false);
 }
 
 void RealtimeAudioThread::reattach()
@@ -121,6 +122,11 @@ std::optional<bool> RealtimeAudioThread::isRealtime() const
 
 void RealtimeAudioThread::timerCallback()
 {
+    // Full CPU speed while the device runs (on battery, the power-saving
+    // default made a light session drop out; see holdPerformanceProfile).
+    // The tests' pretend device has no audio thread, so they leave it alone.
+    platform::holdPerformanceProfile (audioThreadId.load() != 0);
+
     keepRealtime (audio, audioThreadId.load(), "Audio thread");
 
     for (size_t i = 0; i < workers.size(); ++i)

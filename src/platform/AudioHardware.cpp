@@ -277,30 +277,51 @@ bool keepOnFastestCores (std::int64_t threadId)
     if (sched_getaffinity (0, sizeof (allowed), &allowed) != 0)
         return false;
 
-    // Each allowed core's top speed, from the kernel's cpufreq files.
-    std::vector<std::pair<int, int>> speeds;   // core, kHz
+    // Each allowed core's speed, from one of the kernel's cpufreq files, the
+    // same file for every core (0 if a core doesn't have it).
+    const auto readSpeeds = [&allowed] (const char* file)
+    {
+        std::vector<std::pair<int, int>> speeds;   // core, speed
+
+        for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu)
+        {
+            if (! CPU_ISSET (cpu, &allowed))
+                continue;
+
+            const juce::File f ("/sys/devices/system/cpu/cpu" + juce::String (cpu) + "/cpufreq/" + file);
+            const int speed = f.existsAsFile() ? f.loadFileAsString().trim().getIntValue() : 0;
+
+            if (speed <= 0)
+                return std::vector<std::pair<int, int>>();
+
+            speeds.push_back ({ cpu, speed });
+        }
+
+        return speeds;
+    };
+
+    // AMD's mixed CPUs (Zen 4 with Zen 4c, say) give every core the same top
+    // speed in cpuinfo_max_freq, but amd-pstate ranks them: on the Ryzen 5
+    // PRO 8540U, 196 for the two Zen 4 cores, 141 for the four Zen 4c ones.
+    // Elsewhere (Intel's mixed CPUs, say) the top speeds differ.
+    auto speeds = readSpeeds ("amd_pstate_prefcore_ranking");
+
+    if (speeds.empty())
+        speeds = readSpeeds ("cpuinfo_max_freq");
+
+    if (speeds.empty())
+        return false;   // speeds unknown (a VM, say): leave the scheduler to it
+
     int fastest = 0;
 
-    for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu)
-    {
-        if (! CPU_ISSET (cpu, &allowed))
-            continue;
-
-        const juce::File f ("/sys/devices/system/cpu/cpu" + juce::String (cpu) + "/cpufreq/cpuinfo_max_freq");
-        const int kHz = f.existsAsFile() ? f.loadFileAsString().trim().getIntValue() : 0;
-
-        if (kHz <= 0)
-            return false;   // speeds unknown (a VM, say): leave the scheduler to it
-
-        speeds.push_back ({ cpu, kHz });
-        fastest = juce::jmax (fastest, kHz);
-    }
+    for (auto [cpu, speed] : speeds)
+        fastest = juce::jmax (fastest, speed);
 
     cpu_set_t fast;
     CPU_ZERO (&fast);
 
-    for (auto [cpu, kHz] : speeds)
-        if (kHz >= fastest * 9 / 10)
+    for (auto [cpu, speed] : speeds)
+        if (speed >= fastest * 9 / 10)
             CPU_SET (cpu, &fast);
 
     // All cores alike: nothing to choose.
@@ -310,6 +331,90 @@ bool keepOnFastestCores (std::int64_t threadId)
     return sched_setaffinity (tid, sizeof (fast), &fast) == 0;
    #else
     juce::ignoreUnused (threadId);
+    return false;
+   #endif
+}
+
+#if JUCE_LINUX
+namespace
+{
+    // The hold lasts while the connection that asked for it stays open:
+    // power-profiles-daemon drops a hold when its owner leaves the bus, so
+    // a crash can't leave the laptop in performance mode. Message thread only.
+    struct ProfileHold
+    {
+        sd_bus* bus = nullptr;
+        const char* service = nullptr;   // which of the daemon's two names answered
+        std::uint32_t cookie = 0;
+        bool held = false;
+
+        ~ProfileHold()   { if (bus != nullptr) sd_bus_flush_close_unref (bus); }
+    };
+
+    ProfileHold& profileHold()
+    {
+        static ProfileHold hold;
+        return hold;
+    }
+}
+#endif
+
+bool holdPerformanceProfile (bool shouldHold)
+{
+   #if JUCE_LINUX
+    auto& h = profileHold();
+
+    if (shouldHold == h.held)
+        return h.held;
+
+    if (! shouldHold)
+    {
+        sd_bus_call_method (h.bus, h.service, "/org/freedesktop/UPower/PowerProfiles",
+                            "org.freedesktop.UPower.PowerProfiles", "ReleaseProfile",
+                            nullptr, nullptr, "u", h.cookie);
+        h.held = false;
+        return false;
+    }
+
+    if (h.bus == nullptr && sd_bus_open_system (&h.bus) < 0)
+    {
+        h.bus = nullptr;
+        return false;
+    }
+
+    // The daemon's current name first, then the one it had before 0.20 (and
+    // still answers to), on the same path and interface.
+    for (auto* service : { "org.freedesktop.UPower.PowerProfiles", "net.hadess.PowerProfiles" })
+    {
+        sd_bus_error error = SD_BUS_ERROR_NULL;
+        sd_bus_message* reply = nullptr;
+
+        const int result = sd_bus_call_method (h.bus, service, "/org/freedesktop/UPower/PowerProfiles",
+                                               "org.freedesktop.UPower.PowerProfiles", "HoldProfile",
+                                               &error, &reply, "sss", "performance",
+                                               "Playing audio without dropouts",
+                                               "io.github.thecalamityjoe87.LithiumStudio");
+        if (result >= 0 && sd_bus_message_read (reply, "u", &h.cookie) >= 0)
+        {
+            h.service = service;
+            h.held = true;
+        }
+        else
+        {
+            DBG ("Performance power profile not held (" << service << "): "
+                   << (error.message != nullptr ? error.message : "no reply"));
+        }
+
+        sd_bus_message_unref (reply);
+        sd_bus_error_free (&error);
+
+        if (h.held)
+            break;
+    }
+
+    return h.held;
+   #else
+    juce::ignoreUnused (shouldHold);
     return false;
    #endif
 }

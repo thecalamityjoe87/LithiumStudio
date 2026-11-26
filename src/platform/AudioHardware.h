@@ -63,10 +63,31 @@ std::optional<bool> isThreadRealtime (std::int64_t threadId);
     its time on a performance core, 50% on an efficiency core and 93% on a
     low-power one (docs/perf-report.md, section 3.2).
 
-    "Fastest" = a top speed within 10% of the fastest core's. On a CPU whose
-    cores are all alike this changes nothing (and returns false). Linux only;
-    false elsewhere. Call it from the message thread, like makeThreadRealtime.
+    "Fastest" = within 10% of the fastest core, by amd-pstate's own ranking
+    of the cores where it has one (AMD's mixed CPUs give every core the same
+    top speed), otherwise by top speed. On a CPU whose cores are all alike
+    this changes nothing (and returns false). Linux only; false elsewhere.
+    Call it from the message thread, like makeThreadRealtime.
 */
 bool keepOnFastestCores (std::int64_t threadId);
+
+/*  Asks the desktop's power profile service (power-profiles-daemon) to run
+    in performance mode until this is called with false, or the app quits.
+
+    On battery the usual "balanced" profile tells the CPU to save power
+    (amd-pstate and intel_pstate's balance_power), so it runs slowly and
+    speeds up late. An audio thread wakes up every few milliseconds with a
+    short burst of work, which is just what that setting is slowest at: the
+    same session that plays cleanly on mains power drops out on battery.
+    Nothing the app may change itself (CPU settings, /dev/cpu_dma_latency)
+    is open to an ordinary user; asking for a profile hold is, and it's what
+    GameMode does for games. The desktop shows who holds it (GNOME's power
+    menu: "performance mode ... by Lithium Studio").
+
+    Only changes anything when the wanted state changes, so it's cheap to
+    call often. Waits on D-Bus: message thread only. True if held now.
+    Linux only; false elsewhere.
+*/
+bool holdPerformanceProfile (bool shouldHold);
 
 } // namespace lithium::platform
