@@ -576,6 +576,21 @@ target_compile_definitions(LithiumStudio PRIVATE
     JUCE_MODAL_LOOPS_PERMITTED=0
     ${LITHIUM_PLUGIN_HOST_DEFINITIONS})
 
+# More audio systems in Audio & MIDI Settings, beside JUCE's defaults (ALSA on
+# Linux; WASAPI and DirectSound on Windows; Core Audio on macOS):
+#  - JACK on Linux, which also covers PipeWire's JACK support. JUCE loads
+#    libjack when the app starts, and leaves JACK out if it isn't installed, so
+#    only the headers are needed to build (libjack-jackd2-dev, see README).
+#  - ASIO on Windows, for ASIO drivers: an audio interface's own, or ASIO4ALL.
+#    JUCE comes with the ASIO SDK's headers, under the GPLv3 like this app.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_definitions(LithiumStudio PRIVATE
+        JUCE_JACK=1
+        JUCE_JACK_CLIENT_NAME="Lithium Studio")   # the name other JACK apps see
+elseif(WIN32)
+    target_compile_definitions(LithiumStudio PRIVATE JUCE_ASIO=1)
+endif()
+
 # The version, as the engine records it in saved sessions.
 target_compile_definitions(LithiumStudio PRIVATE LITHIUM_VERSION="${PROJECT_VERSION}")
 

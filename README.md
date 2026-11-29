@@ -98,6 +98,8 @@ While you work, the app keeps its own recovery copy of the session a few seconds
 
 Recordings line up with the music on their own: the app allows for the delay of your audio interface. If the audio device stops or changes, or the disk fills up, in the middle of a take, recording stops and keeps what you played so far, and the app tells you what happened. It also lets you know when your input was too loud.
 
+Preferences > Audio & MIDI picks the audio system as well as the device: ALSA or JACK (including PipeWire's JACK support) on Linux; WASAPI, DirectSound or ASIO (your interface's own driver, or ASIO4ALL) on Windows; Core Audio on macOS. JACK sets the buffer size and sample rate itself, and an ASIO driver's Control Panel button opens the driver's own settings.
+
 Lithium Studio used to be called Ikaros Studio. The first time it starts, it moves Ikaros Studio's settings, session folder and sound packs to their new names. Sessions saved before the rename (`.iksession` files) open as they are, and saving writes back to the same file. Sessions saved as folders by earlier versions still open too, and saving one writes a `.lisession` next to its folder.
 
 ## License and credits

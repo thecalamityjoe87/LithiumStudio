@@ -23,6 +23,15 @@ struct HardwareWatch
 
 bool refreshAudioDeviceLists (juce::AudioDeviceManager&, HardwareWatch& watch);
 
+/*  JUCE lists JACK's devices (the other programs connected to JACK, and the
+    sound card as "system") once, as the app starts. If JACK wasn't running
+    then, the list is empty for good: this looks again, so a JACK server
+    started since can be chosen. Only an empty list is looked at again, so
+    nothing in use is ever replaced. Call it before showing the device
+    picker; it does nothing where JACK isn't offered.
+*/
+void rescanJackIfEmpty (juce::AudioDeviceManager&);
+
 /*  The kernel's ID for the calling thread (Linux's gettid; 0 elsewhere).
     It's a system call, so the audio thread should ask once, not every block.
 */
@@ -37,7 +46,9 @@ std::int64_t currentThreadId();
     then asks RealtimeKit (the service PipeWire uses for the same thing), or,
     in a Flatpak, the Realtime portal. If the thread ever hogs the CPU for a
     long stretch it's put back to ordinary priority, so an overloaded session
-    can't freeze the desktop.
+    can't freeze the desktop. A thread that's real-time already (JACK's,
+    whose server chose its priority) keeps that priority, but it's still
+    put back if it hogs the CPU.
 
     It waits on D-Bus: call it from the message thread, never the audio
     thread. True if the thread is now real-time.

@@ -30,6 +30,7 @@
 #include "engine/ControllerMap.h"
 #include "engine/LiveWaveform.h"
 #include "platform/AppFolders.h"
+#include "platform/AudioHardware.h"
 #include "platform/FileLock.h"
 
 #include <tracktion_engine/tracktion_engine.h>
@@ -2894,6 +2895,9 @@ void AudioEngine::setMinimumFreeDiskSpace (juce::int64 bytes)
 
 std::unique_ptr<juce::Component> AudioEngine::createAudioSettingsComponent()
 {
+    // Before the picker, which holds on to the lists (a JACK server started since the app did).
+    platform::rescanJackIfEmpty (impl->engine.getDeviceManager().deviceManager);
+
     auto comp = std::make_unique<juce::AudioDeviceSelectorComponent> (impl->engine.getDeviceManager().deviceManager,
                                                                       0, 2,     // audio inputs
                                                                       1, 2,     // audio outputs

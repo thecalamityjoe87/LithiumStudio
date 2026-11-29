@@ -71,6 +71,16 @@ bool refreshAudioDeviceLists (juce::AudioDeviceManager& manager, HardwareWatch& 
    #endif
 }
 
+void rescanJackIfEmpty (juce::AudioDeviceManager& manager)
+{
+    for (auto* type : manager.getAvailableDeviceTypes())
+    {
+        if (type->getTypeName() == "JACK" && type->getDeviceNames (true).isEmpty()
+             && type->getDeviceNames (false).isEmpty())
+            type->scanForDevices();
+    }
+}
+
 //==============================================================================
 #if JUCE_LINUX
 namespace
@@ -211,6 +221,14 @@ bool makeThreadRealtime (std::int64_t threadId)
 
     rememberRealtimeThread (tid);
     limitRealtimeRuns (200000);   // 200 ms, RealtimeKit's usual limit
+
+    // JACK's audio thread comes real-time already, at the priority its server
+    // chose to fit with the rest of the graph: that stays. (It's remembered
+    // above all the same, so a run that's too long puts it back to ordinary
+    // priority instead of the kernel killing the app.)
+    if (const int policy = sched_getscheduler (tid) & ~SCHED_RESET_ON_FORK;
+        policy == SCHED_FIFO || policy == SCHED_RR)
+        return true;
 
     // Allowed for users with a real-time limit (e.g. in the "audio" group).
     // SCHED_RESET_ON_FORK: anything the thread starts is ordinary again.
