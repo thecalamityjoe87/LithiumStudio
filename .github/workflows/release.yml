@@ -84,7 +84,7 @@ jobs:
       - name: Build the installer
         run: bash packaging/linux/build-installer.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: |
@@ -121,7 +121,7 @@ jobs:
       - name: Build the installer and the zip
         run: ./packaging/windows/build-installer.ps1
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: |
@@ -175,7 +175,7 @@ jobs:
           bash packaging/macos/build-dmg.sh
           bash packaging/macos/build-pkg.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: |
@@ -191,7 +191,7 @@ jobs:
     permissions:
       contents: write   # to create the release
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
