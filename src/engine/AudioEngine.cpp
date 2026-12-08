@@ -282,6 +282,19 @@ struct AudioEngine::Impl  : private juce::ValueTree::Listener,
         if (! (PerfMonitor::isEnabled() && juce::SystemStats::getEnvironmentVariable ("LITHIUM_PERF_WORKERS_RT", {}) == "0"))
             RealtimeAudioThread::trackRenderThreads();
 
+       #if JUCE_MAC
+        // Also before any Edit plays: each render worker joins the audio
+        // device's workgroup as it starts, which tells macOS the worker is
+        // part of the audio thread's deadline. Without it the worker is an
+        // ordinary thread, which an Apple Silicon Mac may put on an
+        // efficiency core while the audio thread waits for it at the end of
+        // each block. (Off by default in Tracktion, which calls it
+        // experimental.) A player keeps the workgroup it started with: after
+        // a device change its workers join the new one once the Edit's
+        // playback is rebuilt (a session loads, say).
+        te::EditPlaybackContext::enableAudioWorkgroup (true);
+       #endif
+
         // 2 inputs, 2 outputs by default. (Tracktion's default of "every
         // channel" crashed PipeWire's ALSA plugin.) The user can change devices
         // in File > Audio & MIDI Settings, and Tracktion remembers the choice.

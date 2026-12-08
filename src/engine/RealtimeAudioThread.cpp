@@ -17,6 +17,9 @@ namespace
     // system call and the loops here never run inside a block).
     void onRenderThread (bool started)
     {
+        // On Windows a thread can only ask for this itself (does nothing elsewhere).
+        platform::scheduleAsProAudio (started);
+
         const auto tid = platform::currentThreadId();
 
         if (started)
@@ -91,6 +94,12 @@ void RealtimeAudioThread::audioDeviceIOCallbackWithContext (const float* const*,
         // A device driven from the message thread (the tests' pretend one)
         // has no audio thread of its own, and the UI mustn't go real-time.
         audioThreadId = juce::MessageManager::existsAndIsCurrentThread() ? 0 : platform::currentThreadId();
+
+        // Windows: the ASIO driver's thread has whatever priority the driver
+        // gave it, and only the thread itself can ask for better. Once per
+        // thread, in the device's first block (does nothing elsewhere).
+        if (audioThreadId.load() != 0)
+            platform::scheduleAsProAudio (true);
     }
 }
 

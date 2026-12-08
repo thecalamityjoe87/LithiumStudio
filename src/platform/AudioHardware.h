@@ -32,16 +32,17 @@ bool refreshAudioDeviceLists (juce::AudioDeviceManager&, HardwareWatch& watch);
 */
 void rescanJackIfEmpty (juce::AudioDeviceManager&);
 
-/*  The kernel's ID for the calling thread (Linux's gettid; 0 elsewhere).
-    It's a system call, so the audio thread should ask once, not every block.
+/*  The OS's ID for the calling thread (Linux's gettid, Windows'
+    GetCurrentThreadId; 0 on macOS). It's a system call, so the audio thread
+    should ask once, not every block.
 */
 std::int64_t currentThreadId();
 
 /*  Gives a thread real-time priority, so the rest of the desktop can't keep
     it waiting: an audio thread that's late by a millisecond is a click.
 
-    macOS and Windows already run audio threads that way, so there this does
-    nothing. On Linux, JUCE's ALSA thread runs at ordinary priority, and most
+    macOS already runs audio threads that way, so there this does nothing;
+    on Windows a thread asks for itself (see scheduleAsProAudio). On Linux, JUCE's ALSA thread runs at ordinary priority, and most
     users aren't allowed to raise it themselves. This tries directly first,
     then asks RealtimeKit (the service PipeWire uses for the same thing), or,
     in a Flatpak, the Realtime portal. If the thread ever hogs the CPU for a
@@ -55,6 +56,24 @@ std::int64_t currentThreadId();
 */
 bool makeThreadRealtime (std::int64_t threadId);
 
+/*  Windows: asks the multimedia scheduler (MMCSS) to run the calling thread
+    as a "Pro Audio" task, or (false) to stop. Windows' own way of giving a
+    thread real-time priority, and it only works on the thread itself, so
+    the audio thread and each render worker call it as they start.
+
+    JUCE asks for it on its WASAPI thread, but not with ASIO, where the
+    driver's thread has whatever priority the driver gave it, and Tracktion's
+    render workers only get the highest ordinary priority. An ordinary thread
+    can be kept waiting, or moved to a slow core, while the audio thread waits
+    for it at the end of each block.
+
+    Once per thread: asking again is cheap and changes nothing. The first ask
+    waits on a system service, so not inside a block that matters (the first
+    block after a device starts is fine). True if the thread is a Pro Audio
+    task now. Does nothing (false) elsewhere.
+*/
+bool scheduleAsProAudio (bool shouldJoin);
+
 /*  Tells the CPU-limit handler that a thread made real-time is gone (or
     about to go), so it never touches the thread that gets its ID next.
     Safe on any thread.
@@ -67,18 +86,26 @@ void forgetRealtimeThread (std::int64_t threadId);
 */
 std::optional<bool> isThreadRealtime (std::int64_t threadId);
 
-/*  Keeps a thread on the CPU's fastest cores. Laptop CPUs often mix fast
-    "performance" cores with slower "efficiency" ones, and Linux puts a
-    real-time thread on whichever core is free, without regard to its speed:
+/*  Keeps a thread on the CPU's fastest cores. Many CPUs mix fast
+    "performance" cores with slower "efficiency" ones (Intel's since the 12th
+    generation, desktop ones included), and Linux puts a real-time thread on
+    whichever core is free, without regard to its speed:
     on the development laptop the same session cost the audio thread 30% of
     its time on a performance core, 50% on an efficiency core and 93% on a
     low-power one (docs/perf-report.md, section 3.2).
 
     "Fastest" = within 10% of the fastest core, by amd-pstate's own ranking
     of the cores where it has one (AMD's mixed CPUs give every core the same
-    top speed), otherwise by top speed. On a CPU whose cores are all alike
-    this changes nothing (and returns false). Linux only; false elsewhere.
-    Call it from the message thread, like makeThreadRealtime.
+    top speed), otherwise by top speed.
+
+    On Windows, the cores of the highest "efficiency class" Windows reports
+    (the performance cores), given to the thread as its CPU sets: a strong
+    preference rather than a hard limit, so the user's own affinity setting
+    (Task Manager's "Set affinity") still wins.
+
+    On a CPU whose cores are all alike this changes nothing (and returns
+    false). False on macOS, where the audio workgroup does this job. Call it
+    from the message thread, like makeThreadRealtime.
 */
 bool keepOnFastestCores (std::int64_t threadId);
 
@@ -95,9 +122,15 @@ bool keepOnFastestCores (std::int64_t threadId);
     GameMode does for games. The desktop shows who holds it (GNOME's power
     menu: "performance mode ... by Lithium Studio").
 
+    On Windows it turns off power throttling ("EcoQoS") for the app instead.
+    Windows 11 runs a process it thinks is in the background (its window
+    isn't in front, say, or is minimized) slowly and on the efficiency cores,
+    and ignores its timer requests; that's no good while it's playing or
+    recording. The power plan itself is the user's choice and stays as it is.
+
     Only changes anything when the wanted state changes, so it's cheap to
-    call often. Waits on D-Bus: message thread only. True if held now.
-    Linux only; false elsewhere.
+    call often. Waits on D-Bus on Linux: message thread only. True if held
+    now. False on macOS.
 */
 bool holdPerformanceProfile (bool shouldHold);
 

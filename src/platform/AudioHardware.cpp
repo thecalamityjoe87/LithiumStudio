@@ -9,6 +9,15 @@
  #include <sys/syscall.h>
  #include <systemd/sd-bus.h>
  #include <unistd.h>
+#elif JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+ #include <avrt.h>   // MMCSS (avrt.lib, see CMakeLists.txt)
 #endif
 
 namespace lithium::platform
@@ -206,8 +215,51 @@ std::int64_t currentThreadId()
 {
    #if JUCE_LINUX
     return (std::int64_t) syscall (SYS_gettid);
+   #elif JUCE_WINDOWS
+    return (std::int64_t) GetCurrentThreadId();
    #else
     return 0;
+   #endif
+}
+
+#if JUCE_WINDOWS
+namespace
+{
+    // The calling thread's MMCSS registration, if it asked for one.
+    thread_local HANDLE proAudioTask = nullptr;
+}
+#endif
+
+bool scheduleAsProAudio (bool shouldJoin)
+{
+   #if JUCE_WINDOWS
+    if (! shouldJoin)
+    {
+        if (proAudioTask != nullptr)
+            AvRevertMmThreadCharacteristics (proAudioTask);
+
+        proAudioTask = nullptr;
+        return false;
+    }
+
+    if (proAudioTask == nullptr)
+    {
+        DWORD taskIndex = 0;   // 0 = a new task
+
+        // HIGH: a step above JUCE's WASAPI thread (NORMAL), as these are the
+        // threads a block waits on. MMCSS still leaves a share of every core
+        // to ordinary threads (its "system responsiveness"), so a session
+        // that's too heavy slows the desktop but can't freeze it.
+        if ((proAudioTask = AvSetMmThreadCharacteristicsW (L"Pro Audio", &taskIndex)) != nullptr)
+            AvSetMmThreadPriority (proAudioTask, AVRT_PRIORITY_HIGH);
+        else
+            DBG ("Pro Audio scheduling refused: error " << (int) GetLastError());
+    }
+
+    return proAudioTask != nullptr;
+   #else
+    juce::ignoreUnused (shouldJoin);
+    return false;
    #endif
 }
 
@@ -347,6 +399,66 @@ bool keepOnFastestCores (std::int64_t threadId)
         return false;
 
     return sched_setaffinity (tid, sizeof (fast), &fast) == 0;
+   #elif JUCE_WINDOWS
+    if (threadId <= 0)
+        return false;
+
+    // Every logical core, as a list of variable-length entries (the first
+    // call asks for the size).
+    const auto process = GetCurrentProcess();
+    ULONG size = 0;
+    GetSystemCpuSetInformation (nullptr, 0, &size, process, 0);
+
+    if (size == 0)
+        return false;
+
+    juce::HeapBlock<char> info (size);
+
+    if (! GetSystemCpuSetInformation (reinterpret_cast<PSYSTEM_CPU_SET_INFORMATION> (info.get()), size, &size, process, 0))
+        return false;
+
+    // Each core's ID and efficiency class (higher = faster; on a 12th
+    // generation Intel, 1 for the performance cores, 0 for the efficiency
+    // ones). Cores Windows has set aside for another process are left out.
+    std::vector<std::pair<ULONG, BYTE>> cores;
+
+    for (ULONG offset = 0; offset < size;)
+    {
+        const auto& entry = *reinterpret_cast<const SYSTEM_CPU_SET_INFORMATION*> (info.get() + offset);
+
+        if (entry.Size == 0)
+            break;
+
+        if (entry.Type == CpuSetInformation
+             && ! (entry.CpuSet.Allocated && ! entry.CpuSet.AllocatedToTargetProcess))
+            cores.push_back ({ entry.CpuSet.Id, entry.CpuSet.EfficiencyClass });
+
+        offset += entry.Size;
+    }
+
+    BYTE fastest = 0;
+
+    for (auto [id, efficiencyClass] : cores)
+        fastest = juce::jmax (fastest, efficiencyClass);
+
+    std::vector<ULONG> fast;
+
+    for (auto [id, efficiencyClass] : cores)
+        if (efficiencyClass == fastest)
+            fast.push_back (id);
+
+    // All cores alike (or none listed): nothing to choose.
+    if (fast.empty() || fast.size() == cores.size())
+        return false;
+
+    const auto thread = OpenThread (THREAD_SET_LIMITED_INFORMATION, FALSE, (DWORD) threadId);
+
+    if (thread == nullptr)
+        return false;
+
+    const bool done = SetThreadSelectedCpuSets (thread, fast.data(), (ULONG) fast.size()) != FALSE;
+    CloseHandle (thread);
+    return done;
    #else
     juce::ignoreUnused (threadId);
     return false;
@@ -431,6 +543,45 @@ bool holdPerformanceProfile (bool shouldHold)
     }
 
     return h.held;
+   #elif JUCE_WINDOWS
+    static bool held = false;
+
+    if (shouldHold == held)
+        return held;
+
+    // A bit in ControlMask with the same bit clear in StateMask turns that
+    // kind of throttling off; ControlMask 0 hands the choice back to Windows.
+    PROCESS_POWER_THROTTLING_STATE state {};
+    state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+
+    if (shouldHold)
+    {
+        state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+       #ifdef PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION   // Windows 11 SDK
+        state.ControlMask |= PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+       #endif
+    }
+
+    const auto apply = [&state]
+    {
+        return SetProcessInformation (GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof (state)) != FALSE;
+    };
+
+    bool done = apply();
+
+    // Windows 10 doesn't know the timer bit and refuses the lot: the speed alone.
+    if (! done && shouldHold && state.ControlMask != PROCESS_POWER_THROTTLING_EXECUTION_SPEED)
+    {
+        state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+        done = apply();
+    }
+
+    if (done)
+        held = shouldHold;
+    else
+        DBG ("Power throttling setting refused: error " << (int) GetLastError());
+
+    return held;
    #else
     juce::ignoreUnused (shouldHold);
     return false;

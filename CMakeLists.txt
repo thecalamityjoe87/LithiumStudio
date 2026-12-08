@@ -673,6 +673,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(LithiumStudio PRIVATE PkgConfig::LITHIUM_SYSTEMD)
 endif()
 
+if(WIN32)
+    # avrt (MMCSS) for src/platform/AudioHardware, which puts the audio thread
+    # and the render workers in Windows' "Pro Audio" scheduling class.
+    target_link_libraries(LithiumStudio PRIVATE avrt)
+endif()
+
 # The sound packs that come with the app (made by tools/generate_sounds.py).
 # The sampler plays them from disk, so they're copied next to the program
 # (into Contents/Resources on macOS); SoundLibrary looks for them there.

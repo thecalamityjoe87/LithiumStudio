@@ -23,9 +23,14 @@ namespace lithium
     them real-time on Linux, so they're noted as they start (see
     trackRenderThreads) and get the same treatment as the audio thread.
 
+    On Windows the same goes for both, in Windows' terms: each thread joins
+    the "Pro Audio" scheduling class itself (see platform::scheduleAsProAudio),
+    and is kept on the performance cores.
+
     While there's an audio thread it also holds the desktop's performance
     power profile (see platform::holdPerformanceProfile), as the power-saving
-    one a laptop uses on battery is too slow to wake for each block.
+    one a laptop uses on battery is too slow to wake for each block. On
+    Windows, it turns off power throttling for the app instead.
 */
 class RealtimeAudioThread  : private juce::AudioIODeviceCallback,
                              private juce::Timer
