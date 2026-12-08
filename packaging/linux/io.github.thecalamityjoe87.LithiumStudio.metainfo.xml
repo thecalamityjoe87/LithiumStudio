@@ -63,6 +63,11 @@
   <!-- TODO(release): add screenshots before submitting to Flathub. -->
 
   <releases>
+    <release version="0.15.7" date="2026-12-07" type="development">
+      <description>
+        <p>Fewer dropouts on Windows and macOS. On Windows the audio work now runs as a Pro Audio task, stays on the performance cores of Intel processors that mix fast and slower cores, and isn't slowed down when Lithium Studio's window isn't in front. On a Mac, all of the audio work is now scheduled as audio, instead of partly as ordinary work that Apple Silicon can move to its slower efficiency cores.</p>
+      </description>
+    </release>
     <release version="0.15.6" date="2026-11-26" type="development">
       <description>
         <p>Fewer dropouts on laptops, especially on battery. While audio is running, Lithium Studio asks the desktop for performance mode, so the CPU doesn't slow down to save power in the middle of playback, and on AMD processors that mix fast and slower cores the audio work now stays on the fast ones.</p>
