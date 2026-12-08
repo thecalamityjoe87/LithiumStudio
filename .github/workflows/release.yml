@@ -196,6 +196,16 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # Each build uploads files from two folders (dist and build-appimage,
+      # build-zip or build-dmg), and an artifact keeps those folders, so the
+      # downloads land in dist/dist, dist/build-appimage and so on. gh wants
+      # the files themselves (a folder fails the upload), so move them up.
+      - name: Gather the files
+        run: |
+          find dist -mindepth 2 -type f -exec mv -t dist {} +
+          find dist -mindepth 1 -type d -empty -delete
+          ls -l dist
+
       - name: Create a draft release with the builds
         env:
           GH_TOKEN: ${{ github.token }}
