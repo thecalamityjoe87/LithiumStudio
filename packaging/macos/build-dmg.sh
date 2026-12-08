@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Lithium_Studio-<version>-macos.dmg, with one app that runs on both
+# Builds Lithium_Studio-<version>-macos-universal.dmg, with one app that runs on both
 # Apple Silicon and Intel Macs.
 #   packaging/macos/build-dmg.sh
 # Needs Xcode (or its command line tools), CMake and Ninja.
@@ -52,7 +52,7 @@ fi
 
 # The disk image shows the app next to a link to Applications, to drag it onto.
 ln -s /Applications "$out/dmg/Applications"
-dmg="$out/Lithium_Studio-$version-macos.dmg"
+dmg="$out/Lithium_Studio-$version-macos-universal.dmg"
 # hdiutil's own guess at the image size from -srcfolder comes out too small
 # for an app this large ("No space left on device"), so it gets the size:
 # what the folder holds, plus a fifth and 50 MB for the file system.

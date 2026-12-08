@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Lithium_Studio-<version>-x86_64.AppImage from the Release build.
+# Builds Lithium_Studio-<version>-linux-x86_64.AppImage from the Release build.
 #   packaging/appimage/build-appimage.sh
 # Downloads linuxdeploy and appimagetool into build-appimage/tools on first run.
 set -euo pipefail
@@ -43,4 +43,4 @@ cp "$appdir/usr/share/icons/hicolor/256x256/apps/$app_id.png" "$appdir/$app_id.p
 # metadata still ships in usr/share/metainfo; check it with
 # appstreamcli validate packaging/linux/<id>.metainfo.xml
 ARCH=x86_64 VERSION="$version" "$tools/appimagetool" --no-appstream "$appdir" \
-    "$out/Lithium_Studio-$version-x86_64.AppImage"
+    "$out/Lithium_Studio-$version-linux-x86_64.AppImage"

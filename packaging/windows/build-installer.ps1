@@ -1,4 +1,4 @@
-# Builds the Windows installer, dist/Lithium_Studio-<version>-windows-setup.exe
+# Builds the Windows installer, dist/Lithium_Studio-<version>-windows-x86_64-setup.exe
 # (and the zip, in build-zip).
 #   packaging/windows/build-installer.ps1
 # Run it like build-zip.ps1 (from a Developer PowerShell for Visual Studio,

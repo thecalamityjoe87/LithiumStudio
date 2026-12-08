@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the macOS installer, dist/Lithium_Studio-<version>-macos.pkg, in the style
+# Builds the macOS installer, dist/Lithium_Studio-<version>-macos-universal.pkg, in the style
 # of Lithium Drums' installer: welcome, licence, install to Applications.
 #   packaging/macos/build-pkg.sh
 # Run it after build-dmg.sh, which builds the universal (Apple Silicon and
@@ -44,7 +44,7 @@ cp "$root/LICENSE" "$work/resources/LICENSE.txt"
 sed "s/@VERSION@/$version/g" "$here/distribution.xml" > "$work/distribution.xml"
 
 mkdir -p "$root/dist"
-pkg="$root/dist/Lithium_Studio-$version-macos.pkg"
+pkg="$root/dist/Lithium_Studio-$version-macos-universal.pkg"
 sign_args=()
 [[ -n "${LITHIUM_SIGN_INSTALLER:-}" ]] && sign_args=(--sign "$LITHIUM_SIGN_INSTALLER" --timestamp)
 

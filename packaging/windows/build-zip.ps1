@@ -1,4 +1,4 @@
-# Builds Lithium_Studio-<version>-windows-x64.zip from the Release build.
+# Builds Lithium_Studio-<version>-windows-x86_64.zip from the Release build.
 #   packaging/windows/build-zip.ps1
 # Run it from a Developer PowerShell for Visual Studio (so the compiler and
 # Ninja are on the PATH), after configuring the build once:
@@ -27,4 +27,4 @@ Copy-Item -Recurse (Join-Path $artefacts "Sounds") $stage
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $stage "LICENSE.txt")
 Copy-Item (Join-Path $root "CREDITS") (Join-Path $stage "CREDITS.txt")
 
-Compress-Archive -Path $stage -DestinationPath (Join-Path $out "Lithium_Studio-$version-windows-x64.zip")
+Compress-Archive -Path $stage -DestinationPath (Join-Path $out "Lithium_Studio-$version-windows-x86_64.zip")

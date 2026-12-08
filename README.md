@@ -85,8 +85,8 @@ MIDI controllers from Akai, Alesis, Arturia, Korg, M-Audio, Nektar, Novation and
 Download the installer for your system from the [Releases](https://github.com/thecalamityjoe87/LithiumStudio/releases) page:
 
 - **Linux:** unpack `Lithium_Studio-<version>-linux-x86_64.tar.gz` and double-click "Install Lithium Studio". It installs into your home folder (no password), adds Lithium Studio to your app menu, opens `.lisession` files from your file manager, and can download the Starter sounds (piano, drums, bass, guitar and strings, about 380 MB). Run it again to update or remove it. There's also an AppImage.
-- **Windows:** run `Lithium_Studio-<version>-windows-setup.exe`, or unpack the zip.
-- **macOS:** open `Lithium_Studio-<version>-macos.pkg`, or the disk image. It runs on macOS 12 and later.
+- **Windows:** run `Lithium_Studio-<version>-windows-x86_64-setup.exe`, or unpack the zip.
+- **macOS:** open `Lithium_Studio-<version>-macos-universal.pkg`, or the disk image. It runs on macOS 12 and later.
 
 The installers aren't signed yet, so Windows may show a SmartScreen warning ("More info", then "Run anyway") and macOS asks before opening the app the first time (open it once, then choose Open Anyway in System Settings › Privacy & Security).
 
@@ -183,8 +183,8 @@ Each system has its own script in `packaging/`, to make a package yourself on th
 |---|---|---|
 | Linux | `Lithium_Studio-<version>-linux-x86_64.tar.gz`: the graphical installer (`tools/installer/`) with the files it installs | `packaging/linux/build-installer.sh` |
 | Linux | AppImage | `packaging/appimage/build-appimage.sh` |
-| Windows | `Lithium_Studio-<version>-windows-setup.exe` (Inno Setup, `packaging/windows/LithiumStudio.iss`) and a zip | `packaging/windows/build-installer.ps1`, `build-zip.ps1` |
-| macOS | `Lithium_Studio-<version>-macos.pkg` and a universal disk image | `packaging/macos/build-pkg.sh`, `build-dmg.sh` |
+| Windows | `Lithium_Studio-<version>-windows-x86_64-setup.exe` (Inno Setup, `packaging/windows/LithiumStudio.iss`) and a zip | `packaging/windows/build-installer.ps1`, `build-zip.ps1` |
+| macOS | `Lithium_Studio-<version>-macos-universal.pkg` and a universal disk image | `packaging/macos/build-pkg.sh`, `build-dmg.sh` |
 
 Pushing a version tag (`git tag v0.15.0 && git push origin v0.15.0`) makes GitHub build all of them and put them in a draft release to check and publish. The workflow is in `.github/workflows/release.yml`, and it can also be started by hand from the Actions tab; its comments list the secrets that turn on macOS signing and notarization. The installers look like Lithium Drums' ones; their artwork is drawn by `tools/make_installer_art.py`.
 
